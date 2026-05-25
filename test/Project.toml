@@ -1,0 +1,6 @@
+[deps]
+CSXCAD = "5f7dafe8-1ae3-4bb1-9d9f-d9fd8f6f1a1c"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[sources]
+CSXCAD = {path = ".."}
