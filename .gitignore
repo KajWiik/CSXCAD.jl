@@ -7,3 +7,5 @@ test/Manifest.toml
 
 # User-specific library path preference
 LocalPreferences.toml
+CSXCAD_jll/
+fparser_jll/

@@ -7,6 +7,9 @@
 #include "CSPropMaterial.h"
 #include "CSPropMetal.h"
 #include "CSPropExcitation.h"
+#include "CSPropProbeBox.h"
+#include "CSPropDumpBox.h"
+#include "CSPropLumpedElement.h"
 #include "CSPrimitives.h"
 #include "CSPrimBox.h"
 #include "CSPrimCylinder.h"
@@ -14,11 +17,14 @@
 // SuperType specializations must be declared before JLCXX_MODULE so CxxWrap
 // can generate the upcast glue needed to call base-class methods on derived refs.
 namespace jlcxx {
-    template<> struct SuperType<CSPropMaterial>   { typedef CSProperties type; };
-    template<> struct SuperType<CSPropMetal>      { typedef CSProperties type; };
-    template<> struct SuperType<CSPropExcitation> { typedef CSProperties type; };
-    template<> struct SuperType<CSPrimBox>        { typedef CSPrimitives type; };
-    template<> struct SuperType<CSPrimCylinder>   { typedef CSPrimitives type; };
+    template<> struct SuperType<CSPropMaterial>      { typedef CSProperties type; };
+    template<> struct SuperType<CSPropMetal>         { typedef CSProperties type; };
+    template<> struct SuperType<CSPropExcitation>    { typedef CSProperties type; };
+    template<> struct SuperType<CSPropProbeBox>      { typedef CSProperties type; };
+    template<> struct SuperType<CSPropDumpBox>       { typedef CSPropProbeBox type; };
+    template<> struct SuperType<CSPropLumpedElement> { typedef CSProperties type; };
+    template<> struct SuperType<CSPrimBox>           { typedef CSPrimitives type; };
+    template<> struct SuperType<CSPrimCylinder>      { typedef CSPrimitives type; };
 }
 
 JLCXX_MODULE define_julia_module(jlcxx::Module& mod)
@@ -123,7 +129,13 @@ JLCXX_MODULE define_julia_module(jlcxx::Module& mod)
             return prim.IsInside(coord.data(), tol);
         })
         .method("set_coordinate_system", &CSPrimitives::SetCoordinateSystem)
-        .method("get_coordinate_system", &CSPrimitives::GetCoordinateSystem);
+        .method("get_coordinate_system", &CSPrimitives::GetCoordinateSystem)
+        .method("get_bound_box", [](CSPrimitives& prim, bool preserveOrientation) {
+            double bbox[6];
+            bool ok = prim.GetBoundBox(bbox, preserveOrientation);
+            if (!ok) return std::vector<double>{};
+            return std::vector<double>(bbox, bbox + 6);
+        });
 
     // --- CSProperties subclasses ---
     mod.add_type<CSPropMaterial>("CSPropMaterial", jlcxx::julia_base_type<CSProperties>())
@@ -139,10 +151,56 @@ JLCXX_MODULE define_julia_module(jlcxx::Module& mod)
     mod.add_type<CSPropExcitation>("CSPropExcitation", jlcxx::julia_base_type<CSProperties>())
         .method("set_number", &CSPropExcitation::SetNumber)
         .method("get_number", &CSPropExcitation::GetNumber)
+        .method("set_excit_type", &CSPropExcitation::SetExcitType)
+        .method("get_excit_type", &CSPropExcitation::GetExcitType)
+        .method("set_excitation", static_cast<void(CSPropExcitation::*)(double,int)>(&CSPropExcitation::SetExcitation))
+        .method("set_excitation_str", static_cast<void(CSPropExcitation::*)(const std::string,int)>(&CSPropExcitation::SetExcitation))
+        .method("get_excitation", &CSPropExcitation::GetExcitation)
+        .method("set_weight_function", static_cast<int(CSPropExcitation::*)(const std::string,int)>(&CSPropExcitation::SetWeightFunction))
+        .method("get_weight_function", &CSPropExcitation::GetWeightFunction)
+        .method("set_delay", static_cast<void(CSPropExcitation::*)(double)>(&CSPropExcitation::SetDelay))
+        .method("get_delay", &CSPropExcitation::GetDelay)
         .method("set_frequency", static_cast<void(CSPropExcitation::*)(double)>(&CSPropExcitation::SetFrequency))
         .method("get_frequency", &CSPropExcitation::GetFrequency)
         .method("set_enabled", &CSPropExcitation::SetEnabled)
         .method("get_enabled", &CSPropExcitation::GetEnabled);
+
+    // --- CSPropProbeBox ---
+    mod.add_type<CSPropProbeBox>("CSPropProbeBox", jlcxx::julia_base_type<CSProperties>())
+        .method("set_probe_type", &CSPropProbeBox::SetProbeType)
+        .method("get_probe_type", &CSPropProbeBox::GetProbeType)
+        .method("set_weighting", &CSPropProbeBox::SetWeighting)
+        .method("get_weighting", &CSPropProbeBox::GetWeighting)
+        .method("set_normal_dir", &CSPropProbeBox::SetNormalDir)
+        .method("get_normal_dir", &CSPropProbeBox::GetNormalDir)
+        .method("set_number", &CSPropProbeBox::SetNumber)
+        .method("get_number", &CSPropProbeBox::GetNumber)
+        .method("add_fd_sample", static_cast<void(CSPropProbeBox::*)(double)>(&CSPropProbeBox::AddFDSample))
+        .method("clear_fd_samples", &CSPropProbeBox::ClearFDSamples);
+
+    // --- CSPropDumpBox (inherits CSPropProbeBox) ---
+    mod.add_type<CSPropDumpBox>("CSPropDumpBox", jlcxx::julia_base_type<CSPropProbeBox>())
+        .method("set_dump_type", &CSPropDumpBox::SetDumpType)
+        .method("get_dump_type", &CSPropDumpBox::GetDumpType)
+        .method("set_dump_mode", &CSPropDumpBox::SetDumpMode)
+        .method("get_dump_mode", &CSPropDumpBox::GetDumpMode)
+        .method("set_file_type", &CSPropDumpBox::SetFileType)
+        .method("get_file_type", &CSPropDumpBox::GetFileType)
+        .method("set_multi_grid_level", &CSPropDumpBox::SetMultiGridLevel)
+        .method("get_multi_grid_level", &CSPropDumpBox::GetMultiGridLevel);
+
+    // --- CSPropLumpedElement ---
+    mod.add_type<CSPropLumpedElement>("CSPropLumpedElement", jlcxx::julia_base_type<CSProperties>())
+        .method("set_resistance", static_cast<void(CSPropLumpedElement::*)(double)>(&CSPropLumpedElement::SetResistance))
+        .method("get_resistance", &CSPropLumpedElement::GetResistance)
+        .method("set_capacity", static_cast<void(CSPropLumpedElement::*)(double)>(&CSPropLumpedElement::SetCapacity))
+        .method("get_capacity", &CSPropLumpedElement::GetCapacity)
+        .method("set_inductance", static_cast<void(CSPropLumpedElement::*)(double)>(&CSPropLumpedElement::SetInductance))
+        .method("get_inductance", &CSPropLumpedElement::GetInductance)
+        .method("set_direction", &CSPropLumpedElement::SetDirection)
+        .method("get_direction", &CSPropLumpedElement::GetDirection)
+        .method("set_caps", &CSPropLumpedElement::SetCaps)
+        .method("get_caps", &CSPropLumpedElement::GetCaps);
 
     // --- CSPrimitives subclasses ---
     mod.add_type<CSPrimBox>("CSPrimBox", jlcxx::julia_base_type<CSPrimitives>())
@@ -207,5 +265,24 @@ JLCXX_MODULE define_julia_module(jlcxx::Module& mod)
         })
         .method("_add_cylinder_cpp", [](ContinuousStructure& cs, CSProperties& prop) -> CSPrimCylinder* {
             return new CSPrimCylinder(cs.GetParameterSet(), &prop);
+        })
+        .method("_add_probe_cpp", [](ContinuousStructure& cs, const std::string& name, int p_type) -> CSPropProbeBox* {
+            auto* p = new CSPropProbeBox(cs.GetParameterSet());
+            p->SetName(name.c_str());
+            p->SetProbeType(p_type);
+            cs.AddProperty(p);
+            return p;
+        })
+        .method("_add_dump_cpp", [](ContinuousStructure& cs, const std::string& name) -> CSPropDumpBox* {
+            auto* p = new CSPropDumpBox(cs.GetParameterSet());
+            p->SetName(name.c_str());
+            cs.AddProperty(p);
+            return p;
+        })
+        .method("_add_lumped_element_cpp", [](ContinuousStructure& cs, const std::string& name) -> CSPropLumpedElement* {
+            auto* p = new CSPropLumpedElement(cs.GetParameterSet());
+            p->SetName(name.c_str());
+            cs.AddProperty(p);
+            return p;
         });
 }
